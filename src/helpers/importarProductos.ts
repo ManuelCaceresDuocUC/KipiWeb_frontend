@@ -6,13 +6,13 @@ export type CampoImport =
 
 export const CAMPOS: { id: CampoImport; etiqueta: string; obligatorio?: boolean; alias: string[] }[] = [
   { id: 'descripcion', etiqueta: 'Nombre', obligatorio: true, alias: ['nombre', 'descripcion', 'producto', 'articulo', 'detalle', 'item'] },
-  { id: 'precio', etiqueta: 'Precio de venta', obligatorio: true, alias: ['precio', 'precio venta', 'precio de venta', 'pvp', 'valor', 'venta'] },
+  { id: 'precio', etiqueta: 'Precio de venta', obligatorio: true, alias: ['precio', 'precio venta', 'precio de venta', 'pvp', 'valor', 'venta', 'v venta', 'valor venta', 'precio venta real'] },
   { id: 'codigoBarras', etiqueta: 'Código de barras', alias: ['codigo de barras', 'codigo barras', 'codigo', 'sku', 'ean', 'barras', 'cod'] },
   { id: 'costo', etiqueta: 'Costo', alias: ['costo', 'precio costo', 'precio de costo', 'costo neto', 'compra', 'precio compra'] },
-  { id: 'stock', etiqueta: 'Stock', alias: ['stock', 'cantidad', 'existencia', 'existencias', 'inventario', 'saldo'] },
+  { id: 'stock', etiqueta: 'Stock', alias: ['stock', 'cantidad', 'cant', 'existencia', 'existencias', 'inventario', 'saldo'] },
   { id: 'stockCritico', etiqueta: 'Stock crítico', alias: ['stock critico', 'critico', 'stock minimo', 'minimo', 'stock min'] },
   { id: 'unidadMedida', etiqueta: 'Unidad', alias: ['unidad', 'unidad de medida', 'medida', 'um'] },
-  { id: 'categoria', etiqueta: 'Categoría', alias: ['categoria', 'rubro', 'familia', 'grupo', 'linea'] },
+  { id: 'categoria', etiqueta: 'Categoría', alias: ['categoria', 'rubro', 'familia', 'grupo', 'linea', 'tipo de producto'] },
   { id: 'pesable', etiqueta: 'Se vende a granel', alias: ['granel', 'pesable', 'a granel', 'por peso'] },
   { id: 'esInsumo', etiqueta: 'Tipo (insumo / venta)', alias: ['tipo', 'insumo', 'es insumo'] },
 ];
@@ -20,8 +20,14 @@ export const CAMPOS: { id: CampoImport; etiqueta: string; obligatorio?: boolean;
 const normalizar = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** Para cada columna del archivo, el campo que más probablemente es (o '' si no se reconoce). Sin repetir campos. */
-export const detectarColumnas = (encabezados: string[]): (CampoImport | "")[] => {
+const VALORES_TIPO_INSUMO = /^(insumo|insumos|producto|productos|venta|para venta|reventa)$/;
+
+/**
+ * Para cada columna del archivo, el campo que más probablemente es (o '' si no se reconoce). Sin repetir campos.
+ * `muestra` (filas de datos) sirve para desambiguar "Tipo": si trae rubros ("LACTEO", "CONFITES") es la categoría;
+ * solo es "insumo / venta" cuando sus valores son de ese tipo.
+ */
+export const detectarColumnas = (encabezados: string[], muestra: string[][] = []): (CampoImport | '')[] => {
   const usados = new Set<CampoImport>();
   const resultado: (CampoImport | '')[] = encabezados.map(() => '');
   // Primero coincidencia exacta, luego "contiene"
@@ -41,7 +47,49 @@ export const detectarColumnas = (encabezados: string[]): (CampoImport | "")[] =>
       }
     });
   }
+  // "Tipo" con rubros (y no con insumo/producto) es la categoría
+  resultado.forEach((campo, i) => {
+    if (campo !== 'esInsumo' || muestra.length === 0) return;
+    const valores = muestra.slice(0, 50).map((f) => normalizar(f[i] ?? '')).filter(Boolean);
+    const sonTipo = valores.length > 0 && valores.every((v) => VALORES_TIPO_INSUMO.test(v));
+    if (!sonTipo) {
+      usados.delete('esInsumo');
+      resultado[i] = usados.has('categoria') ? '' : 'categoria';
+      if (resultado[i]) usados.add('categoria');
+    }
+  });
   return resultado;
+};
+
+/** Cuántos campos distintos reconoce una fila como encabezado. */
+const puntuarEncabezado = (fila: string[]): number => detectarColumnas(fila).filter(Boolean).length;
+
+/**
+ * Muchos Excel traen un título o filas en blanco arriba ("LISTA DE PRECIOS OCTUBRE 2025"). Busca entre las primeras
+ * filas la que parece el encabezado (la que reconoce más columnas) y descarta lo de arriba.
+ */
+export const prepararTabla = (tabla: Tabla): Tabla => {
+  let mejor = 0;
+  let puntaje = puntuarEncabezado(tabla[0] ?? []);
+  for (let i = 1; i < Math.min(tabla.length, 15); i++) {
+    const p = puntuarEncabezado(tabla[i]);
+    if (p > puntaje) {
+      puntaje = p;
+      mejor = i;
+    }
+  }
+  return mejor > 0 && puntaje >= 2 ? tabla.slice(mejor) : tabla;
+};
+
+/** Qué tan útil es una hoja para importar: filas con nombre y precio mayor que 0 (0 si no reconoce nombre y precio). */
+export const puntuarHoja = (tabla: Tabla): number => {
+  const t = prepararTabla(tabla);
+  if (t.length < 2) return 0;
+  const mapeo = detectarColumnas(t[0], t.slice(1));
+  const colNombre = mapeo.indexOf('descripcion');
+  const colPrecio = mapeo.indexOf('precio');
+  if (colNombre < 0 || colPrecio < 0) return 0;
+  return t.slice(1).filter((f) => (f[colNombre] ?? '').trim() !== '' && (leerNumero(f[colPrecio] ?? '') ?? 0) > 0).length;
 };
 
 /** "1.290", "$ 1.290", "1290,50", "1,290.50" → número (o null si no se entiende; '' → undefined). */

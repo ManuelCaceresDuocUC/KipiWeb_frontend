@@ -182,36 +182,33 @@ const columnaDe = (ref: string): number => {
   return n - 1;
 };
 
-export const leerXlsx = async (buffer: ArrayBuffer): Promise<Tabla> => {
-  const buf = new Uint8Array(buffer);
-  const zip = leerZip(buf);
+export interface HojaTabla {
+  nombre: string;
+  tabla: Tabla;
+}
 
-  // Primera hoja según el libro (no siempre es sheet1.xml)
-  let rutaHoja = 'xl/worksheets/sheet1.xml';
+/** Hojas del libro en orden, con la ruta de su XML. */
+const listarHojas = async (buf: Uint8Array, zip: Map<string, EntradaZip>): Promise<{ nombre: string; ruta: string; oculta: boolean }[]> => {
   const libro = await leerEntrada(buf, zip, 'xl/workbook.xml');
   const rels = await leerEntrada(buf, zip, 'xl/_rels/workbook.xml.rels');
+  const hojas: { nombre: string; ruta: string; oculta: boolean }[] = [];
   if (libro && rels) {
-    const hoja = /<sheet\b[^>]*>/.exec(libro)?.[0];
-    const rid = hoja ? atributos(hoja)['r:id'] : undefined;
-    if (rid) {
-      for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-        const a = atributos(m[0]);
-        if (a.Id === rid && a.Target) {
-          rutaHoja = a.Target.startsWith('/') ? a.Target.slice(1) : `xl/${a.Target}`;
-          break;
-        }
-      }
+    const destinos = new Map<string, string>();
+    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+      const a = atributos(m[0]);
+      if (a.Id && a.Target) destinos.set(a.Id, a.Target.startsWith('/') ? a.Target.slice(1) : `xl/${a.Target}`);
+    }
+    for (const m of libro.matchAll(/<sheet\b[^>]*>/g)) {
+      const a = atributos(m[0]);
+      const ruta = a['r:id'] ? destinos.get(a['r:id']) : undefined;
+      if (ruta) hojas.push({ nombre: entidades(a.name ?? `Hoja ${hojas.length + 1}`), ruta, oculta: a.state === 'hidden' || a.state === 'veryHidden' });
     }
   }
-  const xmlHoja = await leerEntrada(buf, zip, rutaHoja);
-  if (!xmlHoja) throw new Error('No se encontró la hoja de datos en el Excel.');
+  if (hojas.length === 0) hojas.push({ nombre: 'Hoja 1', ruta: 'xl/worksheets/sheet1.xml', oculta: false });
+  return hojas;
+};
 
-  const compartidas: string[] = [];
-  const xmlCompartidas = await leerEntrada(buf, zip, 'xl/sharedStrings.xml');
-  if (xmlCompartidas) {
-    for (const m of xmlCompartidas.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) compartidas.push(textoDe(m[1]));
-  }
-
+const leerHoja = (xmlHoja: string, compartidas: string[]): Tabla => {
   const filas: Tabla = [];
   for (const mf of xmlHoja.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
     const fila: string[] = [];
@@ -235,7 +232,46 @@ export const leerXlsx = async (buffer: ArrayBuffer): Promise<Tabla> => {
   return filas;
 };
 
+/** Todas las hojas visibles del libro que tengan datos. */
+export const leerXlsxHojas = async (buffer: ArrayBuffer): Promise<HojaTabla[]> => {
+  const buf = new Uint8Array(buffer);
+  const zip = leerZip(buf);
+  const hojas = await listarHojas(buf, zip);
+
+  const compartidas: string[] = [];
+  const xmlCompartidas = await leerEntrada(buf, zip, 'xl/sharedStrings.xml');
+  if (xmlCompartidas) {
+    for (const m of xmlCompartidas.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) compartidas.push(textoDe(m[1]));
+  }
+
+  const resultado: HojaTabla[] = [];
+  for (const h of hojas) {
+    if (h.oculta) continue;
+    const xml = await leerEntrada(buf, zip, h.ruta);
+    if (!xml) continue;
+    const tabla = leerHoja(xml, compartidas);
+    if (tabla.length > 0) resultado.push({ nombre: h.nombre, tabla });
+  }
+  if (resultado.length === 0) throw new Error('No se encontró ninguna hoja con datos en el Excel.');
+  return resultado;
+};
+
+/** Primera hoja con datos (compatibilidad). */
+export const leerXlsx = async (buffer: ArrayBuffer): Promise<Tabla> => (await leerXlsxHojas(buffer))[0].tabla;
+
 // ---------------------------------------------------------------------------------------------
+
+/** Lee un archivo del usuario y devuelve todas sus hojas (un CSV tiene una sola). */
+export const leerArchivoHojas = async (archivo: File): Promise<HojaTabla[]> => {
+  const nombre = archivo.name.toLowerCase();
+  if (archivo.size > 15 * 1024 * 1024) throw new Error('El archivo es demasiado grande (máximo 15 MB).');
+  const buffer = await archivo.arrayBuffer();
+  if (nombre.endsWith('.xlsx') || nombre.endsWith('.xlsm')) return leerXlsxHojas(buffer);
+  if (nombre.endsWith('.xls')) {
+    throw new Error('Los archivos .xls (Excel antiguo) no se pueden leer. Ábrelo en Excel y guárdalo como .xlsx o como CSV.');
+  }
+  return [{ nombre: 'Archivo', tabla: parsearCsv(decodificarTexto(buffer)) }];
+};
 
 /** Lee un archivo del usuario (.xlsx o .csv/.txt) y devuelve su primera hoja como tabla de texto. */
 export const leerArchivoTabla = async (archivo: File): Promise<Tabla> => {

@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 import { apiFetch, leerError } from '../helpers/apiFetch';
-import { leerArchivoTabla, type Tabla } from '../helpers/lectorTabla';
+import { leerArchivoHojas, type HojaTabla, type Tabla } from '../helpers/lectorTabla';
 import {
-  CAMPOS, PLANTILLA_CSV, construirFilas, descargarTexto, detectarColumnas,
+  CAMPOS, PLANTILLA_CSV, construirFilas, descargarTexto, detectarColumnas, prepararTabla, puntuarHoja,
   type CampoImport, type FilaImport,
 } from '../helpers/importarProductos';
 
@@ -22,6 +22,8 @@ interface Props { abierto: boolean; onCerrar: () => void; onTerminado: () => voi
 /** Importa productos desde Excel/CSV: elegir archivo → relacionar columnas → revisar (sin guardar) → importar. */
 export const ModalImportarProductos = ({ abierto, onCerrar, onTerminado }: Props) => {
   const [tabla, setTabla] = useState<Tabla>([]);
+  const [hojas, setHojas] = useState<HojaTabla[]>([]);
+  const [hojaActual, setHojaActual] = useState(0);
   const [nombreArchivo, setNombreArchivo] = useState('');
   const [mapeo, setMapeo] = useState<(CampoImport | '')[]>([]);
   const [actualizarExistentes, setActualizarExistentes] = useState(true);
@@ -36,22 +38,35 @@ export const ModalImportarProductos = ({ abierto, onCerrar, onTerminado }: Props
   const faltantes = CAMPOS.filter((c) => c.obligatorio && !mapeo.includes(c.id));
 
   const reiniciar = () => {
-    setTabla([]); setNombreArchivo(''); setMapeo([]); setResumen(null); setEsSimulacion(true);
+    setTabla([]); setHojas([]); setHojaActual(0); setNombreArchivo(''); setMapeo([]); setResumen(null); setEsSimulacion(true);
     if (entrada.current) entrada.current.value = '';
   };
   const cerrar = () => { reiniciar(); onCerrar(); };
 
+  const usarHoja = (lista: HojaTabla[], indice: number) => {
+    const t = prepararTabla(lista[indice].tabla);
+    if (t.length < 2) throw new Error('Esa hoja no tiene filas de productos (la primera fila debe ser el encabezado).');
+    if (t.length - 1 > 20000) throw new Error('La hoja tiene más de 20.000 filas. Divídela en partes.');
+    setTabla(t); setHojaActual(indice); setMapeo(detectarColumnas(t[0], t.slice(1))); setResumen(null);
+  };
+
   const elegirArchivo = async (archivo?: File) => {
     if (!archivo) return;
     try {
-      const t = await leerArchivoTabla(archivo);
-      if (t.length < 2) throw new Error('El archivo no tiene filas de productos (la primera fila debe ser el encabezado).');
-      if (t.length - 1 > 20000) throw new Error('El archivo tiene más de 20.000 filas. Divídelo en partes.');
-      setTabla(t); setNombreArchivo(archivo.name); setMapeo(detectarColumnas(t[0])); setResumen(null);
+      const lista = await leerArchivoHojas(archivo);
+      // Se parte por la hoja con más productos que tengan nombre y precio (suele haber hojas de cálculo o históricas)
+      let mejor = 0, puntaje = -1;
+      lista.forEach((h, i) => { const p = puntuarHoja(h.tabla); if (p > puntaje) { puntaje = p; mejor = i; } });
+      setHojas(lista); setNombreArchivo(archivo.name);
+      usarHoja(lista, mejor);
     } catch (e) {
       reiniciar();
       Swal.fire('No se pudo leer el archivo', e instanceof Error ? e.message : 'Archivo no válido.', 'error');
     }
+  };
+
+  const cambiarHoja = (i: number) => {
+    try { usarHoja(hojas, i); } catch (e) { Swal.fire('Hoja sin datos', e instanceof Error ? e.message : 'Hoja no válida.', 'warning'); }
   };
 
   const enviar = async (soloValidar: boolean) => {
@@ -128,6 +143,17 @@ export const ModalImportarProductos = ({ abierto, onCerrar, onTerminado }: Props
               <span className="text-slate-700"><b>{nombreArchivo}</b> · {datos.length} filas</span>
               <button onClick={reiniciar} disabled={trabajando} className="text-blue-700 underline">Cambiar archivo</button>
             </div>
+
+            {hojas.length > 1 && (
+              <label className="block text-sm text-slate-700">
+                <span className="text-xs font-semibold uppercase text-slate-600">Hoja del Excel</span>
+                <select value={hojaActual} disabled={trabajando} onChange={(e) => cambiarHoja(Number(e.target.value))}
+                  className="mt-1 w-full p-2 border border-slate-300 rounded bg-white">
+                  {hojas.map((h, i) => <option key={i} value={i}>{h.nombre} ({Math.max(0, h.tabla.length - 1)} filas)</option>)}
+                </select>
+                <span className="block text-xs text-slate-500 mt-1">Elegimos la hoja que parece tu lista de precios; cámbiala si no es esa.</span>
+              </label>
+            )}
 
             <div>
               <h3 className="text-xs font-semibold uppercase text-slate-600 mb-2">1. Relaciona las columnas</h3>
