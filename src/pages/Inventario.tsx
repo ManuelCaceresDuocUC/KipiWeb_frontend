@@ -8,6 +8,8 @@ import { apiFetch, leerError } from '../helpers/apiFetch';
 import { PanelStockSucursal } from '../components/PanelStockSucursal';
 import { ModalImportarProductos } from '../components/ModalImportarProductos';
 import { ModalEtiquetas } from '../components/ModalEtiquetas';
+import { ModalCatalogo } from '../components/ModalCatalogo';
+import { ATRIBUCION_CATALOGO, buscarCodigoCatalogo } from '../helpers/catalogo';
 
 interface ItemRecetaLocal {
   insumoId: number;
@@ -88,6 +90,8 @@ export const Inventario = () => {
 
   const [showModalProducto, setShowModalProducto] = useState(false);
   const [showImportar, setShowImportar] = useState(false);
+  const [showCatalogo, setShowCatalogo] = useState(false);
+  const [sugeridoCatalogo, setSugeridoCatalogo] = useState(false);
   const [showEtiquetas, setShowEtiquetas] = useState(false);
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -186,6 +190,16 @@ export const Inventario = () => {
     }
   }, [sucursalId, cargarProductos]);
 
+  /** Si el código está en el catálogo compartido y el nombre está vacío, lo sugiere (el usuario puede cambiarlo). */
+  const sugerirDesdeCatalogo = useCallback(async (codigo: string) => {
+    const r = await buscarCodigoCatalogo(codigo);
+    if (!r?.catalogo) return;
+    setForm((f) => (f.codigoBarras.trim() === codigo.trim() && !f.descripcion.trim()
+      ? { ...f, descripcion: r.catalogo!.descripcionSugerida }
+      : f));
+    setSugeridoCatalogo(true);
+  }, []);
+
   // 2. Procesador envuelto en useCallback para mantener la referencia estable
   const procesarCodigoEscaneadoBusqueda = useCallback((codigo: string) => {
     setMostrarCamaraBusqueda(false);
@@ -214,12 +228,14 @@ export const Inventario = () => {
         categoriaId: ''
       });
 
+      setSugeridoCatalogo(false);
       setShowModalProducto(true);
+      void sugerirDesdeCatalogo(codigo);
 
       const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
       Toast.fire({ icon: 'info', title: 'Código no registrado: Abriendo nuevo producto' });
     }
-  }, [manejarEntradaStock, setBusqueda]);
+  }, [manejarEntradaStock, setBusqueda, sugerirDesdeCatalogo]);
 
   // 3. Listener global con sus dependencias completas
   useEffect(() => {
@@ -255,6 +271,7 @@ export const Inventario = () => {
   const procesarCodigoEscaneadoFormulario = (codigo: string) => {
     setMostrarCamaraFormulario(false);
     setForm(prev => ({ ...prev, codigoBarras: codigo }));
+    if (!editandoId) void sugerirDesdeCatalogo(codigo);
     
     const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1200 });
     Toast.fire({ icon: 'success', title: 'Código capturado correctamente' });
@@ -458,6 +475,7 @@ export const Inventario = () => {
         <div className='p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center'>
           <h2 className='text-sm font-semibold text-slate-700 uppercase tracking-wide'>Registros ({productosFinales.length})</h2>
           <div className="flex flex-wrap gap-2 justify-end">
+            <button onClick={() => setShowCatalogo(true)} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Catálogo de productos</button>
             <button onClick={() => setShowImportar(true)} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Importar Excel/CSV</button>
             <button onClick={asignarCodigosInternos} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Asignar códigos</button>
             <button onClick={() => setShowEtiquetas(true)} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Etiquetas</button>
@@ -537,6 +555,7 @@ export const Inventario = () => {
                   maxLength={50} autoComplete="off"
                   value={form.codigoBarras} 
                   onChange={(e) => setForm({...form, codigoBarras: filtrarCodigo(e.target.value)})} 
+                  onBlur={() => { if (!editandoId && form.codigoBarras.trim() && !form.descripcion.trim()) void sugerirDesdeCatalogo(form.codigoBarras); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault(); 
@@ -553,7 +572,10 @@ export const Inventario = () => {
                 </button>
               </div>
 
-              <input type="text" maxLength={150} placeholder="Descripción / Nombre del ítem" className='p-2.5 border border-slate-300 rounded focus:border-slate-500 outline-none' value={form.descripcion} onChange={(e) => setForm({...form, descripcion: e.target.value})} onBlur={() => setForm((f) => ({ ...f, descripcion: limpiarTexto(f.descripcion) }))} />
+              <input type="text" maxLength={150} placeholder="Descripción / Nombre del ítem" className='p-2.5 border border-slate-300 rounded focus:border-slate-500 outline-none' value={form.descripcion} onChange={(e) => { setSugeridoCatalogo(false); setForm({...form, descripcion: e.target.value}); }} onBlur={() => setForm((f) => ({ ...f, descripcion: limpiarTexto(f.descripcion) }))} />
+              {sugeridoCatalogo && form.descripcion.trim() && (
+                <p className="text-[11px] text-slate-400 -mt-1">Nombre sugerido desde el catálogo; puedes cambiarlo. {ATRIBUCION_CATALOGO}</p>
+              )}
               
               <select 
                 className='p-2.5 border border-slate-300 rounded focus:border-slate-500 outline-none bg-white'
@@ -653,6 +675,7 @@ export const Inventario = () => {
           onClose={() => setMostrarCamaraFormulario(false)} 
         />
       )}
+      <ModalCatalogo abierto={showCatalogo} onCerrar={() => setShowCatalogo(false)} onAgregado={() => cargarProductos(sucursalId)} />
       <ModalImportarProductos abierto={showImportar} onCerrar={() => setShowImportar(false)} onTerminado={() => cargarProductos(sucursalId)} />
       <ModalEtiquetas abierto={showEtiquetas} productos={productos} onCerrar={() => setShowEtiquetas(false)} />
     </div>
