@@ -3,10 +3,11 @@ import { apiFetch, leerError } from './apiFetch';
 const API_URL = import.meta.env.VITE_API_URL as string;
 
 export const ATRIBUCION_CATALOGO = 'Contiene datos de Open Food Facts, disponibles bajo la Open Database License.';
+export const ATRIBUCION_IMAGENES = 'Fotos: contribuyentes de Open Food Facts, licencia CC BY-SA.';
 
 export interface ItemCatalogo {
   codigo: string;
-  catalogo: { nombre: string; marca?: string | null; cantidad?: string | null; categoria?: string | null; fuente: string; descripcionSugerida: string } | null;
+  catalogo: { nombre: string; marca?: string | null; cantidad?: string | null; categoria?: string | null; imagenUrl?: string | null; fuente: string; descripcionSugerida: string } | null;
   producto: { id: number; descripcion: string; precio: number; costo?: number | null; activo: boolean } | null;
   enMiInventario: boolean;
 }
