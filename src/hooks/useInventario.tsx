@@ -17,6 +17,8 @@ export interface Producto {
     pesable?: boolean;
     /** Producto interno "Venta sin registrar": no se muestra en inventario ni en caja. */
     montoLibre?: boolean;
+    /** La foto del producto está guardada en KIPI (se obtiene con urlImagenGuardada(codigoBarras)). */
+    imagenCatalogo?: boolean;
     receta?: IngredienteReceta[];
     categoria?: {
         id: number;

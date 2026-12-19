@@ -5,6 +5,9 @@ const API_URL = import.meta.env.VITE_API_URL as string;
 export const ATRIBUCION_CATALOGO = 'Contiene datos de Open Food Facts, disponibles bajo la Open Database License.';
 export const ATRIBUCION_IMAGENES = 'Fotos: contribuyentes de Open Food Facts, licencia CC BY-SA.';
 
+/** Foto guardada en KIPI para un código de barras (se pide sin sesión; el navegador la guarda en caché). */
+export const urlImagenGuardada = (codigo: string) => `${API_URL}/catalogo/imagen/${encodeURIComponent(codigo)}`;
+
 export interface ItemCatalogo {
   codigo: string;
   catalogo: { nombre: string; marca?: string | null; cantidad?: string | null; categoria?: string | null; imagenUrl?: string | null; fuente: string; descripcionSugerida: string } | null;
