@@ -10,7 +10,8 @@ import { ModalImportarProductos } from '../components/ModalImportarProductos';
 import { ModalEtiquetas } from '../components/ModalEtiquetas';
 import { ModalCatalogo } from '../components/ModalCatalogo';
 import { PanelAvisosProductos } from '../components/PanelAvisosProductos';
-import { ATRIBUCION_CATALOGO, buscarCodigoCatalogo } from '../helpers/catalogo';
+import { ATRIBUCION_CATALOGO, buscarCodigoCatalogo, urlImagenGuardada } from '../helpers/catalogo';
+import { MiniaturaProducto } from '../components/MiniaturaProducto';
 
 interface ItemRecetaLocal {
   insumoId: number;
@@ -515,6 +516,11 @@ export const Inventario = () => {
                   <tr key={producto.id} className={`hover:bg-slate-50 transition-colors ${esCritico ? 'bg-red-50/40' : ''}`}>
                     <td className='px-6 py-3.5 text-slate-500 font-mono'>#{producto.id}</td>
                     <td className='px-6 py-3.5 font-medium text-slate-800'>
+                      {producto.imagenCatalogo && producto.codigoBarras && (
+                        <span className="inline-flex align-middle mr-3">
+                          <MiniaturaProducto src={urlImagenGuardada(producto.codigoBarras)} tam={40} alt={producto.descripcion} />
+                        </span>
+                      )}
                       {producto.descripcion}
                       {!producto.esInsumo && (producto.receta?.length || 0) > 0 && <span className="ml-2 bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider">RECETA</span>}
                       {producto.esInsumo && <span className="ml-2 bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider">INSUMO</span>}

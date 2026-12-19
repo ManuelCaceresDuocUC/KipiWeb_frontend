@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 import { ATRIBUCION_CATALOGO, ATRIBUCION_IMAGENES, agregarDesdeCatalogo, buscarEnCatalogo, type ItemCatalogo } from '../helpers/catalogo';
 import { errorMonto, filtrarDecimal } from '../helpers/validaciones';
+import { MiniaturaProducto } from './MiniaturaProducto';
 
 interface Props { abierto: boolean; onCerrar: () => void; onAgregado: () => void }
 
@@ -74,15 +75,9 @@ export const ModalCatalogo = ({ abierto, onCerrar, onAgregado }: Props) => {
           {items.map((it) => (
             <li key={it.codigo} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
               <div className="min-w-0 flex items-center gap-3">
-                <div className="w-12 h-12 shrink-0 rounded border border-slate-200 bg-white flex items-center justify-center overflow-hidden">
-                  {it.catalogo?.imagenUrl ? (
-                    <img src={it.catalogo.imagenUrl} alt="" loading="lazy" referrerPolicy="no-referrer"
-                      className="max-w-full max-h-full object-contain"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                  ) : (
-                    <span className="text-slate-300 text-xs">sin foto</span>
-                  )}
-                </div>
+                {it.catalogo?.imagenUrl
+                  ? <MiniaturaProducto src={it.catalogo.imagenUrl} alt={it.catalogo.descripcionSugerida} />
+                  : <span className="w-12 shrink-0 text-center text-slate-300 text-xs">sin foto</span>}
                 <div className="min-w-0">
                 <div className="text-sm font-medium text-slate-800 truncate">{it.catalogo?.descripcionSugerida ?? it.codigo}</div>
                 <div className="text-xs text-slate-500">{it.codigo}{it.catalogo?.categoria ? ` · ${it.catalogo.categoria.split(',')[0]}` : ''}</div>
