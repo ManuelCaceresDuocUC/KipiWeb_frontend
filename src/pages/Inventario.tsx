@@ -9,6 +9,7 @@ import { PanelStockSucursal } from '../components/PanelStockSucursal';
 import { ModalImportarProductos } from '../components/ModalImportarProductos';
 import { ModalEtiquetas } from '../components/ModalEtiquetas';
 import { ModalCatalogo } from '../components/ModalCatalogo';
+import { PanelAvisosProductos } from '../components/PanelAvisosProductos';
 import { ATRIBUCION_CATALOGO, buscarCodigoCatalogo } from '../helpers/catalogo';
 
 interface ItemRecetaLocal {
@@ -471,6 +472,10 @@ export const Inventario = () => {
         </div>
       </div>
       
+      <div className='w-full max-w-6xl'>
+        <PanelAvisosProductos onRegistrar={procesarCodigoEscaneadoBusqueda} refrescarCon={productos.length} />
+      </div>
+
       <div className='w-full max-w-6xl bg-white rounded shadow-sm border border-slate-200 overflow-hidden'>
         <div className='p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center'>
           <h2 className='text-sm font-semibold text-slate-700 uppercase tracking-wide'>Registros ({productosFinales.length})</h2>
