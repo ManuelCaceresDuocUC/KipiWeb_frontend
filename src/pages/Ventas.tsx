@@ -30,6 +30,7 @@ import { DetalleCarrito } from '../components/Ventas/UI/DetalleCarrito';
 import { DesglosePago } from '../components/Ventas/UI/DesglosePago';
 
 import { getSesion } from '../helpers/session';
+import { pedirMontoNoRegistrado } from '../helpers/montoLibre';
 import { EVENTO_CONEXION_RESTABLECIDA, EVENTO_VENTAS_SINCRONIZADAS } from '../helpers/conexion';
 export const Ventas = () => {
   // Para la UI solamente: el servidor identifica empresa y usuario por el token
@@ -51,7 +52,7 @@ export const Ventas = () => {
   
   const ventasContext = useVentas(cargarProductos, descontarLocal); 
   const { 
-    carrito, agregarAlCarrito, actualizarCantidad, totalVenta, 
+    carrito, agregarAlCarrito, agregarMontoLibre, actualizarCantidad, totalVenta, 
     eliminarDelCarrito, confirmarVentaFinal, showModalPago, 
     busqueda, setBusqueda, setShowModalPago, pagos, setPagos, permiteFiado,
     clienteId, setClienteId, editarCantidadGranel,
@@ -131,9 +132,10 @@ const clientesContext = useClientesPos(setClienteId);
       const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1000 });
       if (!productoEncontrado.pesable) Toast.fire({ icon: 'success', title: 'Ítem incorporado a la orden' });
     } else {
-      Swal.fire('Código no Registrado', `No existe un producto vinculado al código: ${codigo}`, 'warning');
+      // Solo monto: el cajero cobra y el administrador recibe un aviso para registrar el producto
+      void pedirMontoNoRegistrado(codigo).then((monto) => { if (monto) void agregarMontoLibre(monto, codigo); });
     }
-  }, [productos, agregarAlCarrito, setBusqueda]);
+  }, [productos, agregarAlCarrito, agregarMontoLibre, setBusqueda]);
 
   useEffect(() => {
     let barcodeBuffer = '';

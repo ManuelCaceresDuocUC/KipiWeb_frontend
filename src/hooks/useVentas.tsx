@@ -8,6 +8,7 @@ import { agregarVentaPendiente, siguienteNumeroLocal, type VentaPendiente } from
 import { sinConexionSegura } from "../helpers/conexion";
 import { getSesion } from "../helpers/session";
 import { adjuntarComprobante } from "../helpers/documentosVenta";
+import { idProductoMontoLibre } from "../helpers/montoLibre";
 import { abrirGavetaSiHayEfectivo, forzarCopiaLocalPorGaveta } from "../helpers/gaveta";
 
 export interface Producto {
@@ -19,6 +20,10 @@ export interface Producto {
   esInsumo?: boolean;
   unidadMedida?: string;
   pesable?: boolean;
+  /** Línea de "solo monto" (código no registrado): id real del producto interno y código escaneado. */
+  montoLibre?: boolean;
+  productoIdReal?: number;
+  codigoNoRegistrado?: string;
 }
 
 const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.trim());
@@ -109,6 +114,21 @@ export const useVentas = (
     });
   };
 
+  // Código no registrado: se cobra solo el monto y el administrador recibe un aviso para registrar el producto
+  const agregarMontoLibre = async (monto: number, codigo: string) => {
+    try {
+      const productoIdReal = await idProductoMontoLibre();
+      const idLinea = -Date.now(); // id único de la línea en el carrito; al enviar se usa el id real
+      setCarrito(prev => [...prev, {
+        id: idLinea, productoIdReal, montoLibre: true, codigoNoRegistrado: codigo,
+        descripcion: `Sin registrar (${codigo})`, precio: monto, stock: 0, codigoBarras: codigo,
+        cantidad: 1, subtotal: subtotalLinea(monto, 1),
+      }]);
+    } catch (e) {
+      void Swal.fire('No se pudo cobrar por monto', e instanceof Error ? e.message : 'Sin conexión: pide al administrador que registre el producto.', 'warning');
+    }
+  };
+
   // Producto a granel: se pide el peso o la cantidad; el resto se agrega de a una unidad
   const agregarAlCarrito = (producto: Producto) => {
     if (producto.pesable) {
@@ -183,7 +203,10 @@ export const useVentas = (
         diferida: true,
         ocurrioEn: ahora.toISOString(),
         // Precio con el que se cobró: el servidor lo respeta en ventas guardadas sin conexión
-        items: carrito.map(p => ({ productoId: p.id, cantidad: p.cantidad, precioUnitario: p.precio })),
+        items: carrito.map(p => ({
+          productoId: p.productoIdReal ?? p.id, cantidad: p.cantidad, precioUnitario: p.precio,
+          ...(p.montoLibre ? { codigoNoRegistrado: p.codigoNoRegistrado } : {}),
+        })),
         pagos: pagos.map(l => ({
           metodo: l.metodo,
           monto: l.monto,
@@ -213,7 +236,7 @@ export const useVentas = (
       total,
       metodos: venta.metodos,
     });
-    onVentaEnCola?.(carrito.map(p => ({ id: p.id, cantidad: p.cantidad })));
+    onVentaEnCola?.(carrito.filter(p => !p.montoLibre).map(p => ({ id: p.id, cantidad: p.cantidad })));
     limpiarVenta();
     void Swal.fire({
       icon: 'success',
@@ -263,7 +286,9 @@ export const useVentas = (
       // Cliente sin papel (correo o nada) pero el local tiene 2 copias activadas: se imprime solo la del local
       // (con la gaveta "por impresión", toda venta con efectivo imprime la copia del local para que se abra)
       soloCopiaLocal: comprobante !== 'IMPRIMIR' && (copiasTicket() === 2 || forzarCopiaLocalPorGaveta(pagos)),
-      items: carrito.map(p => ({ productoId: p.id, cantidad: p.cantidad })),
+      items: carrito.map(p => (p.montoLibre
+        ? { productoId: p.productoIdReal ?? p.id, cantidad: p.cantidad, precioUnitario: p.precio, codigoNoRegistrado: p.codigoNoRegistrado }
+        : { productoId: p.id, cantidad: p.cantidad })),
       pagos: pagos.map(l => ({
         metodo: l.metodo,
         monto: l.monto,
@@ -417,6 +442,7 @@ export const useVentas = (
     carrito,
     setCarrito,
     agregarAlCarrito,
+    agregarMontoLibre,
     eliminarDelCarrito,
     actualizarCantidad,
     totalVenta,

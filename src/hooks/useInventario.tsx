@@ -15,6 +15,8 @@ export interface Producto {
     esInsumo: boolean;
     unidadMedida: string;
     pesable?: boolean;
+    /** Producto interno "Venta sin registrar": no se muestra en inventario ni en caja. */
+    montoLibre?: boolean;
     receta?: IngredienteReceta[];
     categoria?: {
         id: number;
@@ -73,7 +75,7 @@ export const useInventario = (opciones: OpcionesInventario = {}) => {
                 throw new Error("No es posible contactar el servidor");
             }
             const datos = await respuesta.json();
-            const listaProductos = datos.content ? datos.content : datos;
+            const listaProductos = ((datos.content ? datos.content : datos) as Producto[]).filter((p) => !p.montoLibre);
             setProductos(listaProductos);
             setCatalogoGuardadoEn(null);
             if (copiaSinConexion && !sucursal) {
