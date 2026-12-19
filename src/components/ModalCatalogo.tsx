@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
-import { ATRIBUCION_CATALOGO, agregarDesdeCatalogo, buscarEnCatalogo, type ItemCatalogo } from '../helpers/catalogo';
+import { ATRIBUCION_CATALOGO, ATRIBUCION_IMAGENES, agregarDesdeCatalogo, buscarEnCatalogo, type ItemCatalogo } from '../helpers/catalogo';
 import { errorMonto, filtrarDecimal } from '../helpers/validaciones';
 
 interface Props { abierto: boolean; onCerrar: () => void; onAgregado: () => void }
@@ -73,9 +73,20 @@ export const ModalCatalogo = ({ abierto, onCerrar, onAgregado }: Props) => {
         <ul className="divide-y divide-slate-100">
           {items.map((it) => (
             <li key={it.codigo} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
-              <div className="min-w-0">
+              <div className="min-w-0 flex items-center gap-3">
+                <div className="w-12 h-12 shrink-0 rounded border border-slate-200 bg-white flex items-center justify-center overflow-hidden">
+                  {it.catalogo?.imagenUrl ? (
+                    <img src={it.catalogo.imagenUrl} alt="" loading="lazy" referrerPolicy="no-referrer"
+                      className="max-w-full max-h-full object-contain"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                  ) : (
+                    <span className="text-slate-300 text-xs">sin foto</span>
+                  )}
+                </div>
+                <div className="min-w-0">
                 <div className="text-sm font-medium text-slate-800 truncate">{it.catalogo?.descripcionSugerida ?? it.codigo}</div>
                 <div className="text-xs text-slate-500">{it.codigo}{it.catalogo?.categoria ? ` · ${it.catalogo.categoria.split(',')[0]}` : ''}</div>
+                </div>
               </div>
               {it.enMiInventario && it.producto ? (
                 <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 rounded px-2 py-1 whitespace-nowrap">En tu inventario · {clp(it.producto.precio)}</span>
@@ -95,7 +106,7 @@ export const ModalCatalogo = ({ abierto, onCerrar, onAgregado }: Props) => {
         </ul>
 
         <p className="text-[11px] text-slate-400 border-t border-slate-100 pt-2">
-          {ATRIBUCION_CATALOGO} <a className="underline" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a> ·{' '}
+          {ATRIBUCION_CATALOGO} {ATRIBUCION_IMAGENES} <a className="underline" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a> ·{' '}
           <a className="underline" href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noreferrer">ODbL</a>
         </p>
       </div>
