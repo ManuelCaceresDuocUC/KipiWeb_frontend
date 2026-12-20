@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorCorreo, errorMonto, errorRut, errorTelefono, errorTexto, formatearRutEnVivo, nombrePropio, normalizarCorreo, telefonoParaEnviar } from '../helpers/validaciones';
 import { apiFetch, leerError } from '../helpers/apiFetch';
 import Swal from 'sweetalert2';
 import { imprimirDocumentos } from '../helpers/impresion';
 import { abrirGaveta } from '../helpers/gaveta';
+import { confirmarCobro, type MetodoDinero } from '../helpers/confirmarDinero';
 import type { ClienteInfo } from '../types/ventas.types';
 
 
@@ -19,6 +20,7 @@ export const useClientesPos = (
   const [terminoBusquedaCliente, setTerminoBusquedaCliente] = useState('');
   const [clienteConsultado, setClienteConsultado] = useState<ClienteInfo | null>(null);
   const [montoAbono, setMontoAbono] = useState('');
+  const abonoConfirmadoRef = useRef<string | null>(null);
   const [metodoPagoAbono, setMetodoPagoAbono] = useState<'EFECTIVO' | 'TARJETA' | 'TRANSFERENCIA'>('EFECTIVO');
   const [cargandoConsultaCliente, setCargandoConsultaCliente] = useState(false);
 
@@ -98,6 +100,26 @@ export const useClientesPos = (
     e.preventDefault();
     if (!clienteConsultado || !montoAbono) return;
 
+    const montoNumerico = Number(montoAbono);
+    if (!Number.isFinite(montoNumerico) || montoNumerico <= 0) {
+      Swal.fire('Monto inválido', 'Indica un monto mayor que cero.', 'warning');
+      return;
+    }
+
+    // El cajero confirma que el dinero realmente entró. Si el envío falla y se reintenta con los mismos datos,
+    // no se vuelve a pedir pasar la tarjeta.
+    const clave = `${clienteConsultado.id}|${montoNumerico}|${metodoPago}`;
+    if (abonoConfirmadoRef.current !== clave) {
+      const ok = await confirmarCobro({
+        titulo: 'Abono a la cuenta',
+        monto: montoNumerico,
+        metodo: (metodoPago as MetodoDinero),
+        detalle: clienteConsultado.nombre ? `Cliente: ${clienteConsultado.nombre}` : undefined,
+      });
+      if (!ok) return;
+      abonoConfirmadoRef.current = clave;
+    }
+
     try {
       const payload = {
         monto: Number(montoAbono),
@@ -110,6 +132,7 @@ export const useClientesPos = (
       });
 
     if (response.ok) {
+      abonoConfirmadoRef.current = null; // el abono quedó registrado: el próximo vuelve a pedir confirmación
       if (metodoPago === 'EFECTIVO') void abrirGaveta(); // el abono en efectivo entra a la caja
       // Boleta (si la empresa la emite por pagos de deuda) o, si no, el comprobante de abono (80 mm).
       // Si falla la lectura, el abono igual quedó registrado

@@ -4,6 +4,7 @@ import { kvGuardar, kvLeer } from '../helpers/almacenOffline';
 import { claveCaja } from '../helpers/session';
 import { pendientesDeMiSesion } from '../helpers/colaVentas';
 import { gavetaPorEvento } from '../helpers/gaveta';
+import { confirmarApertura, confirmarMovimientoCaja } from '../helpers/confirmarDinero';
 import Swal from 'sweetalert2';
 import type { ResumenCaja } from '../types/ventas.types';
 
@@ -68,7 +69,13 @@ export const useCaja = () => {
   const handleAbrirCaja = async (e: React.FormEvent) => {
     e.preventDefault();
     if (montoApertura.trim() === '') return;
-    
+    const fondo = Number(montoApertura);
+    if (!Number.isFinite(fondo) || fondo < 0) {
+      Swal.fire('Monto inválido', 'Indica el efectivo inicial de la caja (puede ser 0).', 'warning');
+      return;
+    }
+    if (!(await confirmarApertura(fondo))) return;
+
     setCargandoCaja(true);
     try {
       const response = await apiFetch(`${import.meta.env.VITE_API_URL}/caja/abrir`, {
@@ -117,6 +124,12 @@ export const useCaja = () => {
   const handleRegistrarMovimiento = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!montoMovimiento || !motivoMovimiento) return;
+    const montoMov = Number(montoMovimiento);
+    if (!Number.isFinite(montoMov) || montoMov <= 0) {
+      Swal.fire('Monto inválido', 'Indica un monto mayor que cero.', 'warning');
+      return;
+    }
+    if (!(await confirmarMovimientoCaja({ tipo: tipoMovimiento, monto: montoMov, motivo: motivoMovimiento.trim() }))) return;
 
     try {
       const response = await apiFetch(`${import.meta.env.VITE_API_URL}/caja/movimiento`, {
