@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import Swal from 'sweetalert2';
 import { apiFetch, leerError } from '../helpers/apiFetch';
-import { descargarTexto } from '../helpers/importarProductos';
+import { descargarTexto } from '../helpers/descargarArchivo';
 
 const API_URL = import.meta.env.VITE_API_URL as string;
 
 const TIPOS = [
-  { id: 'productos', nombre: 'Productos e inventario', rango: false, ayuda: 'Se puede volver a importar tal cual.' },
+  { id: 'productos', nombre: 'Productos e inventario', rango: false, ayuda: '' },
   { id: 'clientes', nombre: 'Clientes y deudas', rango: false, ayuda: '' },
   { id: 'ventas', nombre: 'Ventas (una fila por producto vendido)', rango: true, ayuda: 'Máximo 1 año por descarga.' },
   { id: 'devoluciones', nombre: 'Devoluciones y cambios', rango: true, ayuda: '' },
