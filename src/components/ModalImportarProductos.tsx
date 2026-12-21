@@ -131,8 +131,8 @@ export const ModalImportarProductos = ({ abierto, onCerrar, onTerminado }: Props
             </label>
             <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-3 space-y-1">
               <p><b>Obligatorio:</b> Nombre y Precio. Lo demás es opcional.</p>
-              <p>Si un producto no trae código de barras, el sistema le asigna un código interno propio.</p>
-              <p>Si el nombre o el código ya existe, se actualiza en vez de duplicarse.</p>
+              <p>Si tu lista solo tiene nombre y precio, está bien: sin código, el producto se identifica por su nombre y el sistema le asigna un código interno propio.</p>
+              <p>Si el código (o el nombre, cuando no hay código) ya existe, se actualiza en vez de duplicarse. Sin código no repitas nombres en el archivo.</p>
             </div>
             <button onClick={() => descargarTexto(PLANTILLA_CSV, 'plantilla-productos-kipipos.csv')} className="text-sm text-blue-700 underline">
               Descargar plantilla de ejemplo
