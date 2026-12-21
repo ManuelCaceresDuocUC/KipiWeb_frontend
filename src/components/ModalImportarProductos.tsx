@@ -8,7 +8,8 @@ import {
 } from '../helpers/importarProductos';
 
 const API_URL = import.meta.env.VITE_API_URL as string;
-const LOTE = 500;
+// Cada fila hace varias consultas a la base: lotes chicos para no acercarse al tiempo máximo de la petición
+const LOTE = 200;
 
 interface ResultadoFila { fila: number; estado: 'CREADO' | 'ACTUALIZADO' | 'OMITIDO' | 'ERROR'; mensaje?: string; codigo?: string; descripcion?: string }
 interface Resumen { creados: number; actualizados: number; omitidos: number; errores: number; filas: ResultadoFila[] }

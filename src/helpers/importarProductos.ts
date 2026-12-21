@@ -6,9 +6,9 @@ export type CampoImport =
 
 export const CAMPOS: { id: CampoImport; etiqueta: string; obligatorio?: boolean; alias: string[] }[] = [
   { id: 'descripcion', etiqueta: 'Nombre', obligatorio: true, alias: ['nombre', 'descripcion', 'producto', 'articulo', 'detalle', 'item'] },
-  { id: 'precio', etiqueta: 'Precio de venta', obligatorio: true, alias: ['precio', 'precio venta', 'precio de venta', 'pvp', 'valor', 'venta', 'v venta', 'valor venta', 'precio venta real'] },
+  { id: 'precio', etiqueta: 'Precio de venta', obligatorio: true, alias: ['precio', 'precio venta', 'precio de venta', 'pvp', 'valor', 'venta', 'v venta', 'valor venta', 'precio venta real', 'precio final', 'precio publico'] },
   { id: 'codigoBarras', etiqueta: 'Código de barras', alias: ['codigo de barras', 'codigo barras', 'codigo', 'sku', 'ean', 'barras', 'cod'] },
-  { id: 'costo', etiqueta: 'Costo', alias: ['costo', 'precio costo', 'precio de costo', 'costo neto', 'compra', 'precio compra'] },
+  { id: 'costo', etiqueta: 'Costo', alias: ['costo', 'precio costo', 'precio de costo', 'costo neto', 'valor costo', 'costo unitario', 'compra', 'precio compra'] },
   { id: 'stock', etiqueta: 'Stock', alias: ['stock', 'cantidad', 'cant', 'existencia', 'existencias', 'inventario', 'saldo'] },
   { id: 'stockCritico', etiqueta: 'Stock crítico', alias: ['stock critico', 'critico', 'stock minimo', 'minimo', 'stock min'] },
   { id: 'unidadMedida', etiqueta: 'Unidad', alias: ['unidad', 'unidad de medida', 'medida', 'um'] },
@@ -36,14 +36,21 @@ export const detectarColumnas = (encabezados: string[], muestra: string[][] = []
       if (resultado[i]) return;
       const n = normalizar(h);
       if (!n) return;
+      // Gana el campo cuyo alias coincide con más letras: "valor costo" es Costo aunque "valor" sea alias de Precio
+      let elegido: CampoImport | '' = '';
+      let largo = 0;
       for (const c of CAMPOS) {
         if (usados.has(c.id)) continue;
-        const ok = modo === 'exacto' ? c.alias.includes(n) : c.alias.some((a) => a.length > 3 && n.includes(a));
-        if (ok) {
-          resultado[i] = c.id;
-          usados.add(c.id);
-          break;
+        const coincidencias = c.alias.filter((a) => (modo === 'exacto' ? a === n : a.length > 3 && n.includes(a)));
+        const mejor = coincidencias.reduce((m, a) => Math.max(m, a.length), 0);
+        if (mejor > largo) {
+          largo = mejor;
+          elegido = c.id;
         }
+      }
+      if (elegido) {
+        resultado[i] = elegido;
+        usados.add(elegido);
       }
     });
   }

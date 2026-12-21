@@ -208,6 +208,21 @@ const listarHojas = async (buf: Uint8Array, zip: Map<string, EntradaZip>): Promi
   return hojas;
 };
 
+/**
+ * Las celdas numéricas del XML siempre usan punto decimal ("950.125" = novecientos cincuenta con 125), pero el lector
+ * de números del importador entiende "950.125" como 950.125 en miles. Se entrega con coma decimal para que no haya
+ * ambigüedad, y los enteros grandes (códigos de barras) sin notación científica.
+ */
+const numeroXlsx = (crudo: string): string => {
+  const t = crudo.trim();
+  if (t === '') return '';
+  const n = Number(t);
+  if (!Number.isFinite(n)) return t;
+  if (Number.isInteger(n)) return Math.abs(n) < 1e21 ? n.toFixed(0) : t;
+  const texto = String(n).includes('e') ? String(Number(n.toFixed(6))) : String(n);
+  return texto.replace('.', ',');
+};
+
 const leerHoja = (xmlHoja: string, compartidas: string[]): Tabla => {
   const filas: Tabla = [];
   for (const mf of xmlHoja.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
@@ -223,7 +238,7 @@ const leerHoja = (xmlHoja: string, compartidas: string[]): Tabla => {
       else if (a.t === 'str') valor = v !== undefined ? entidades(v) : '';
       else if (a.t === 'b') valor = v === '1' ? 'true' : 'false';
       else if (a.t === 'e') valor = '';
-      else valor = v ?? '';
+      else valor = v === undefined ? '' : numeroXlsx(v);
       while (fila.length < col) fila.push('');
       fila[col] = valor;
     }
