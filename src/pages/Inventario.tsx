@@ -6,7 +6,6 @@ import { LectorCamara } from '../components/LectorCamara';
 import { useNavigate } from 'react-router-dom'; 
 import { apiFetch, leerError } from '../helpers/apiFetch';
 import { PanelStockSucursal } from '../components/PanelStockSucursal';
-import { ModalImportarProductos } from '../components/ModalImportarProductos';
 import { ModalEtiquetas } from '../components/ModalEtiquetas';
 import { ModalCatalogo } from '../components/ModalCatalogo';
 import { PanelAvisosProductos } from '../components/PanelAvisosProductos';
@@ -91,7 +90,6 @@ export const Inventario = () => {
   }, [usuarioRol]);
 
   const [showModalProducto, setShowModalProducto] = useState(false);
-  const [showImportar, setShowImportar] = useState(false);
   const [showCatalogo, setShowCatalogo] = useState(false);
   const [sugeridoCatalogo, setSugeridoCatalogo] = useState(false);
   const [showEtiquetas, setShowEtiquetas] = useState(false);
@@ -482,7 +480,6 @@ export const Inventario = () => {
           <h2 className='text-sm font-semibold text-slate-700 uppercase tracking-wide'>Registros ({productosFinales.length})</h2>
           <div className="flex flex-wrap gap-2 justify-end">
             <button onClick={() => setShowCatalogo(true)} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Catálogo de productos</button>
-            <button onClick={() => setShowImportar(true)} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Importar Excel/CSV</button>
             <button onClick={asignarCodigosInternos} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Asignar códigos</button>
             <button onClick={() => setShowEtiquetas(true)} className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium py-1.5 px-3 rounded text-sm">Etiquetas</button>
             <button onClick={() => setShowModalProducto(true)} className="bg-slate-800 hover:bg-slate-900 transition-colors text-white font-medium py-1.5 px-4 rounded text-sm shadow-sm">
@@ -687,7 +684,6 @@ export const Inventario = () => {
         />
       )}
       <ModalCatalogo abierto={showCatalogo} onCerrar={() => setShowCatalogo(false)} onAgregado={() => cargarProductos(sucursalId)} />
-      <ModalImportarProductos abierto={showImportar} onCerrar={() => setShowImportar(false)} onTerminado={() => cargarProductos(sucursalId)} />
       <ModalEtiquetas abierto={showEtiquetas} productos={productos} onCerrar={() => setShowEtiquetas(false)} />
     </div>
   );
